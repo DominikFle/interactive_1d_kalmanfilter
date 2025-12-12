@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive 1D Kalman Filter Visualization</title>
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 30px;
+        }
+
+        .controls-panel {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            height: fit-content;
+        }
+
+        .control-section {
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .control-section:last-child {
+            border-bottom: none;
+        }
+
+        .control-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: 600;
+            font-size: 0.95em;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 5px;
+            background: #d3d3d3;
+            outline: none;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .control-group input[type="range"]:hover {
+            opacity: 1;
+        }
+
+        .control-group input[type="range"]::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+
+        .control-group input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+        }
+
+        .value-display {
+            display: inline-block;
+            background: white;
+            padding: 5px 12px;
+            border-radius: 5px;
+            font-weight: bold;
+            color: #667eea;
+            min-width: 60px;
+            text-align: center;
+            margin-left: 10px;
+        }
+
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #d0d0d0;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-full {
+            grid-column: 1 / -1;
+        }
+
+        .visualization-panel {
+            background: white;
+        }
+
+        #plot {
+            width: 100%;
+            height: 500px;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .step-info {
+            background: #f0f4ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border-left: 5px solid #667eea;
+        }
+
+        .step-info h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .info-item {
+            background: white;
+            padding: 12px;
+            border-radius: 8px;
+        }
+
+        .info-item label {
+            display: block;
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .info-item .value {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .explanation {
+            background: #fff9e6;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .explanation p {
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        .explanation strong {
+            color: #333;
+        }
+
+        .measurement-controls {
+            background: #e8f5e9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .current-step {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .matrix-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border: 2px solid #667eea;
+        }
+
+        .matrix-section h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .matrices-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+
+        .matrix-box {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .matrix-box h4 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 1em;
+        }
+
+        .matrix-box .description {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 10px;
+            font-style: italic;
+        }
+
+        .matrix-display {
+            background: #f0f4ff;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            text-align: center;
+            font-size: 1.1em;
+            color: #333;
+        }
+
+        .equation-box {
+            background: #e8f5e9;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .equation-box h4 {
+            color: #2e7d32;
+            margin-bottom: 10px;
+        }
+
+        .phase-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .smoothing-viz {
+            background: #fff3e0;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            border-left: 4px solid #ff9800;
+        }
+
+        .smoothing-viz h4 {
+            color: #e65100;
+            margin-bottom: 10px;
+        }
+
+        mjx-container {
+            overflow-x: auto;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🎯 Interactive 1D Kalman Filter</h1>
+        <p class="subtitle">Learn how Kalman Filters work by experimenting with measurements and noise</p>
+
+        <div class="main-content">
+            <div class="controls-panel">
+                <div class="control-section">
+                    <h3>🎮 Simulation Control</h3>
+                    <div class="current-step">Step: <span id="current-step">0</span> / <span id="total-steps">0</span>
+                    </div>
+                    <div class="button-group">
+                        <button class="btn-secondary" onclick="prevStep()">◀ Previous</button>
+                        <button class="btn-primary" onclick="nextStep()">Next ▶</button>
+                        <button class="btn-primary btn-full" onclick="showAllSteps()">Show All Steps</button>
+                        <button class="btn-danger btn-full" onclick="resetSimulation()">🔄 Reset</button>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>📏 Current Measurement</h3>
+                    <div class="measurement-controls">
+                        <div class="control-group">
+                            <label>
+                                Measurement Value (z):
+                                <span class="value-display" id="measurement-value-display">10.0</span>
+                            </label>
+                            <input type="range" id="measurement-value" min="0" max="20" step="0.1" value="10"
+                                oninput="updateMeasurementValue(this.value)">
+                        </div>
+                        <div class="control-group">
+                            <label>
+                                Measurement Covariance (R):
+                                <span class="value-display" id="measurement-noise-display">1.0</span>
+                            </label>
+                            <input type="range" id="measurement-noise" min="0.1" max="5" step="0.1" value="1"
+                                oninput="updateMeasurementNoise(this.value)">
+                        </div>
+                        <button class="btn-primary btn-full" onclick="addMeasurement()">➕ Add Measurement</button>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>⚙️ System Model</h3>
+                    <div class="control-group">
+                        <label>
+                            Process Noise Covariance (Q):
+                            <span class="value-display" id="process-noise-display">0.1</span>
+                        </label>
+                        <input type="range" id="process-noise" min="0" max="2" step="0.01" value="0.1"
+                            oninput="updateProcessNoise(this.value)">
+                    </div>
+                    <div class="control-group">
+                        <label>
+                            Initial State (x₀):
+                            <span class="value-display" id="initial-estimate-display">10.0</span>
+                        </label>
+                        <input type="range" id="initial-estimate" min="0" max="20" step="0.1" value="10"
+                            oninput="updateInitialEstimate(this.value)">
+                    </div>
+                    <div class="control-group">
+                        <label>
+                            Initial Covariance (P₀):
+                            <span class="value-display" id="initial-uncertainty-display">5.0</span>
+                        </label>
+                        <input type="range" id="initial-uncertainty" min="0.1" max="10" step="0.1" value="5"
+                            oninput="updateInitialUncertainty(this.value)">
+                    </div>
+                </div>
+            </div>
+
+            <div class="visualization-panel">
+                <div id="plot"></div>
+
+                <div class="matrix-section" id="matrix-section">
+                    <h3>📐 Kalman Filter Matrices (1D Case: n=1, m=1)</h3>
+
+                    <div class="phase-header">System Model Parameters</div>
+                    <div class="matrices-grid">
+                        <div class="matrix-box">
+                            <h4>State Transition Matrix (A)</h4>
+                            <div class="description">1×1: How state evolves</div>
+                            <div class="matrix-display">[ 1 ]</div>
+                        </div>
+                        <div class="matrix-box">
+                            <h4>Measurement Matrix (H)</h4>
+                            <div class="description">1×1: Maps state to measurement</div>
+                            <div class="matrix-display">[ 1 ]</div>
+                        </div>
+                        <div class="matrix-box">
+                            <h4>Process Noise Cov. (Q)</h4>
+                            <div class="description">1×1: System uncertainty</div>
+                            <div class="matrix-display" id="q-matrix">[ 0.100 ]</div>
+                        </div>
+                    </div>
+
+                    <div class="phase-header">Current State (Output)</div>
+                    <div class="matrices-grid">
+                        <div class="matrix-box">
+                            <h4>State Vector (x)</h4>
+                            <div class="description">1×1: Current estimate</div>
+                            <div class="matrix-display" id="x-matrix">[ 10.000 ]</div>
+                        </div>
+                        <div class="matrix-box">
+                            <h4>State Covariance (P)</h4>
+                            <div class="description">1×1: Estimate uncertainty</div>
+                            <div class="matrix-display" id="p-matrix">[ 5.000 ]</div>
+                        </div>
+                    </div>
+
+                    <div class="phase-header" id="measurement-phase-header" style="display:none;">Measurement (Input)
+                    </div>
+                    <div class="matrices-grid" id="measurement-matrices" style="display:none;">
+                        <div class="matrix-box">
+                            <h4>Measurement Vector (z)</h4>
+                            <div class="description">1×1: Observed value</div>
+                            <div class="matrix-display" id="z-matrix">[ - ]</div>
+                        </div>
+                        <div class="matrix-box">
+                            <h4>Measurement Cov. (R)</h4>
+                            <div class="description">1×1: Measurement noise</div>
+                            <div class="matrix-display" id="r-matrix">[ - ]</div>
+                        </div>
+                        <div class="matrix-box">
+                            <h4>Kalman Gain (K)</h4>
+                            <div class="description">1×1: Optimal weight</div>
+                            <div class="matrix-display" id="k-matrix">[ - ]</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="step-info" id="step-info">
+                    <h3>📊 Kalman Filter Algorithm</h3>
+
+                    <div id="prediction-phase" style="display:none;">
+                        <div class="equation-box">
+                            <h4>🔮 Prediction Phase</h4>
+                            <div id="prediction-equations"></div>
+                        </div>
+                    </div>
+
+                    <div id="update-phase" style="display:none;">
+                        <div class="equation-box">
+                            <h4>📏 Update Phase</h4>
+                            <div id="update-equations"></div>
+                        </div>
+
+                        <div class="smoothing-viz">
+                            <h4>🔗 Connection to Exponential Smoothing (H=1)</h4>
+                            <div id="smoothing-explanation"></div>
+                        </div>
+                    </div>
+
+                    <div class="explanation" id="explanation">
+                        <p><strong>Getting Started:</strong> Add measurements using the controls on the left. The Kalman
+                            Filter will optimally combine your noisy measurements with its predictions to estimate the
+                            true state.</p>
+                        <p><strong>1D Case:</strong> All matrices are 1×1 scalars: A=1 (no dynamics), H=1 (direct
+                            measurement), making it perfect for learning!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Kalman Filter State
+        let measurements = [];
+        let currentStep = 0;
+        let filterHistory = [];
+
+        // Filter parameters (System Model)
+        const A = 1;  // State transition (1×1)
+        const H = 1;  // Measurement matrix (1×1)
+        let Q = 0.1;  // Process noise covariance (1×1)
+        let x0 = 10.0;  // Initial state
+        let P0 = 5.0;  // Initial covariance
+
+        // Current measurement parameters (Input)
+        let currentZ = 10.0;  // Measurement value
+        let currentR = 1.0;   // Measurement covariance
+
+        // Initialize
+        initializeFilter();
+        updatePlot();
+        updateMatrixDisplay();
+
+        function initializeFilter() {
+            filterHistory = [{
+                step: 0,
+                x: x0,
+                P: P0,
+                z: null,
+                R: null,
+                K: null,
+                x_pred: x0,
+                P_pred: P0
+            }];
+            currentStep = 0;
+            updateDisplay();
+            updateMatrixDisplay();
+        }
+
+        function kalmanUpdate(x_prior, P_prior, z, R, Q) {
+            // Prediction step
+            let x_pred = A * x_prior;  // In 1D: x_pred = x_prior
+            let P_pred = A * P_prior * A + Q;  // In 1D: P_pred = P_prior + Q
+
+            // Update step
+            let y = z - H * x_pred;  // Innovation (In 1D: y = z - x_pred)
+            let S = H * P_pred * H + R;  // Innovation covariance (In 1D: S = P_pred + R)
+            let K = P_pred * H / S;  // Kalman gain (In 1D: K = P_pred / (P_pred + R))
+            let x_post = x_pred + K * y;  // Updated state
+            let P_post = (1 - K * H) * P_pred;  // Updated covariance (In 1D: P_post = (1-K) * P_pred)
+
+            return {
+                x: x_post,
+                P: P_post,
+                K: K,
+                x_pred: x_pred,
+                P_pred: P_pred,
+                innovation: y,
+                S: S
+            };
+        }
+
+        function addMeasurement() {
+            let lastState = filterHistory[filterHistory.length - 1];
+
+            // Run Kalman filter update
+            let result = kalmanUpdate(
+                lastState.x,
+                lastState.P,
+                currentZ,
+                currentR,
+                Q
+            );
+
+            // Store new state
+            filterHistory.push({
+                step: filterHistory.length,
+                x: result.x,
+                P: result.P,
+                z: currentZ,
+                R: currentR,
+                K: result.K,
+                x_pred: result.x_pred,
+                P_pred: result.P_pred,
+                innovation: result.innovation,
+                S: result.S
+            });
+
+            currentStep = filterHistory.length - 1;
+            updatePlot();
+            updateDisplay();
+            updateMatrixDisplay();
+
+            // Randomize next measurement for variety
+            currentZ = Math.max(0, Math.min(20, currentZ + (Math.random() - 0.5) * 2));
+            document.getElementById('measurement-value').value = currentZ;
+            updateMeasurementValue(currentZ);
+        }
+
+        function nextStep() {
+            if (currentStep < filterHistory.length - 1) {
+                currentStep++;
+                updatePlot();
+                updateDisplay();
+                updateMatrixDisplay();
+            }
+        }
+
+        function prevStep() {
+            if (currentStep > 0) {
+                currentStep--;
+                updatePlot();
+                updateDisplay();
+                updateMatrixDisplay();
+            }
+        }
+
+        function showAllSteps() {
+            currentStep = filterHistory.length - 1;
+            updatePlot();
+            updateDisplay();
+            updateMatrixDisplay();
+        }
+
+        function resetSimulation() {
+            measurements = [];
+            initializeFilter();
+            updatePlot();
+            updateMatrixDisplay();
+        }
+
+        function updatePlot() {
+            let steps = filterHistory.slice(0, currentStep + 1).map(h => h.step);
+            let estimates = filterHistory.slice(0, currentStep + 1).map(h => h.x);
+            let uncertainties = filterHistory.slice(0, currentStep + 1).map(h => h.P);
+            let measurementSteps = filterHistory.slice(1, currentStep + 1).map(h => h.step);
+            let measurementValues = filterHistory.slice(1, currentStep + 1).map(h => h.z);
+
+            // Calculate confidence bands (±2σ)
+            let upperBound = estimates.map((est, i) => est + 2 * Math.sqrt(uncertainties[i]));
+            let lowerBound = estimates.map((est, i) => est - 2 * Math.sqrt(uncertainties[i]));
+
+            let traces = [
+                // Kalman estimate line
+                {
+                    x: steps,
+                    y: estimates,
+                    mode: 'lines+markers',
+                    name: 'Kalman Estimate (x̂)',
+                    line: { color: '#667eea', width: 3 },
+                    marker: { size: 8, color: '#667eea' }
+                },
+                // Measurements
+                {
+                    x: measurementSteps,
+                    y: measurementValues,
+                    mode: 'markers',
+                    name: 'Measurements (z)',
+                    marker: {
+                        size: 12,
+                        color: '#dc3545',
+                        symbol: 'x',
+                        line: { width: 2 }
+                    }
+                },
+                // Upper confidence bound
+                {
+                    x: steps,
+                    y: upperBound,
+                    mode: 'lines',
+                    name: 'Upper Bound (95%)',
+                    line: { color: '#667eea', width: 1, dash: 'dash' },
+                    showlegend: false,
+                    hoverinfo: 'skip'
+                },
+                // Lower confidence bound
+                {
+                    x: steps,
+                    y: lowerBound,
+                    mode: 'lines',
+                    name: 'Lower Bound (95%)',
+                    line: { color: '#667eea', width: 1, dash: 'dash' },
+                    fill: 'tonexty',
+                    fillcolor: 'rgba(102, 126, 234, 0.2)',
+                    showlegend: false,
+                    hoverinfo: 'skip'
+                }
+            ];
+
+            let layout = {
+                title: {
+                    text: 'Kalman Filter State Estimation',
+                    font: { size: 20, color: '#333' }
+                },
+                xaxis: {
+                    title: 'Step',
+                    gridcolor: '#e0e0e0',
+                    zeroline: true
+                },
+                yaxis: {
+                    title: 'State Value',
+                    gridcolor: '#e0e0e0',
+                    zeroline: true
+                },
+                plot_bgcolor: '#f8f9fa',
+                paper_bgcolor: 'white',
+                hovermode: 'closest',
+                showlegend: true,
+                legend: {
+                    x: 0.02,
+                    y: 0.98,
+                    bgcolor: 'rgba(255,255,255,0.8)',
+                    bordercolor: '#e0e0e0',
+                    borderwidth: 1
+                },
+                margin: { t: 50, b: 50, l: 60, r: 20 }
+            };
+
+            Plotly.newPlot('plot', traces, layout, { responsive: true });
+        }
+
+        function updateMatrixDisplay() {
+            let state = filterHistory[currentStep];
+
+            // Update system model matrices
+            document.getElementById('q-matrix').textContent = `[ ${Q.toFixed(3)} ]`;
+
+            // Update state matrices
+            document.getElementById('x-matrix').textContent = `[ ${state.x.toFixed(3)} ]`;
+            document.getElementById('p-matrix').textContent = `[ ${state.P.toFixed(3)} ]`;
+
+            // Update measurement matrices if available
+            if (state.z !== null) {
+                document.getElementById('measurement-phase-header').style.display = 'block';
+                document.getElementById('measurement-matrices').style.display = 'grid';
+                document.getElementById('z-matrix').textContent = `[ ${state.z.toFixed(3)} ]`;
+                document.getElementById('r-matrix').textContent = `[ ${state.R.toFixed(3)} ]`;
+                document.getElementById('k-matrix').textContent = `[ ${state.K.toFixed(3)} ]`;
+            } else {
+                document.getElementById('measurement-phase-header').style.display = 'none';
+                document.getElementById('measurement-matrices').style.display = 'none';
+            }
+        }
+
+        function updateDisplay() {
+            document.getElementById('current-step').textContent = currentStep;
+            document.getElementById('total-steps').textContent = filterHistory.length - 1;
+
+            let state = filterHistory[currentStep];
+
+            // Update explanation
+            let explanation = document.getElementById('explanation');
+            let predPhase = document.getElementById('prediction-phase');
+            let updatePhase = document.getElementById('update-phase');
+
+            if (currentStep === 0) {
+                predPhase.style.display = 'none';
+                updatePhase.style.display = 'none';
+                explanation.innerHTML = `
+                    <p><strong>Initial State:</strong> The filter starts with:</p>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li><strong>State (x₀):</strong> ${state.x.toFixed(3)}</li>
+                        <li><strong>Covariance (P₀):</strong> ${state.P.toFixed(3)}</li>
+                    </ul>
+                    <p style="margin-top: 10px;">Add a measurement to see the Kalman Filter in action!</p>
+                    <p><strong>1D Simplification:</strong> Since n=1 and m=1, all matrices are scalars (1×1), and A=H=1.</p>
+                `;
+            } else {
+                predPhase.style.display = 'block';
+                updatePhase.style.display = 'block';
+
+                // Get previous state
+                let prevState = filterHistory[currentStep - 1];
+
+                // Prediction Phase
+                document.getElementById('prediction-equations').innerHTML = `
+                    <p style="text-align: left; margin: 10px 0;">
+                        <strong>Predict State:</strong><br>
+                        \\( \\hat{x}_{k|k-1} = A \\hat{x}_{k-1} = 1 \\times ${prevState.x.toFixed(3)} = ${state.x_pred.toFixed(3)} \\)
+                    </p>
+                    <p style="text-align: left; margin: 10px 0;">
+                        <strong>Predict Covariance:</strong><br>
+                        \\( P_{k|k-1} = A P_{k-1} A^T + Q = ${prevState.P.toFixed(3)} + ${Q.toFixed(3)} = ${state.P_pred.toFixed(3)} \\)
+                    </p>
+                `;
+
+                // Update Phase
+                let alpha = state.K;
+                document.getElementById('update-equations').innerHTML = `
+                    <p style="text-align: left; margin: 10px 0;">
+                        <strong>Innovation (Measurement Residual):</strong><br>
+                        \\( y_k = z_k - H\\hat{x}_{k|k-1} = ${state.z.toFixed(3)} - ${state.x_pred.toFixed(3)} = ${state.innovation.toFixed(3)} \\)
+                    </p>
+                    <p style="text-align: left; margin: 10px 0;">
+                        <strong>Innovation Covariance:</strong><br>
+                        \\( S_k = H P_{k|k-1} H^T + R = ${state.P_pred.toFixed(3)} + ${state.R.toFixed(3)} = ${state.S.toFixed(3)} \\)
+                    </p>
+                    <p style="text-align: left; margin: 10px 0;">
+                        <strong>Kalman Gain:</strong><br>
+                        \\( K_k = P_{k|k-1} H^T S_k^{-1} = \\frac{${state.P_pred.toFixed(3)}}{${state.S.toFixed(3)}} = ${state.K.toFixed(3)} \\)
+                    </p>
+                    <p style="text-align: left; margin: 10px 0;">
+                        <strong>Update State:</strong><br>
+                        \\( \\hat{x}_k = \\hat{x}_{k|k-1} + K_k y_k = ${state.x_pred.toFixed(3)} + ${state.K.toFixed(3)} \\times ${state.innovation.toFixed(3)} = ${state.x.toFixed(3)} \\)
+                    </p>
+                    <p style="text-align: left; margin: 10px 0;">
+                        <strong>Update Covariance:</strong><br>
+                        \\( P_k = (1 - K_k H) P_{k|k-1} = (1 - ${state.K.toFixed(3)}) \\times ${state.P_pred.toFixed(3)} = ${state.P.toFixed(3)} \\)
+                    </p>
+                `;
+
+                // Exponential Smoothing Connection
+                document.getElementById('smoothing-explanation').innerHTML = `
+                    <p style="text-align: left; margin: 10px 0;">
+                        <strong>When H=1 (direct measurement), the update equation becomes:</strong><br>
+                        \\( \\hat{x}_k = \\hat{x}_{k|k-1} + K_k (z_k - \\hat{x}_{k|k-1}) \\)<br>
+                        \\( \\hat{x}_k = (1-K_k)\\hat{x}_{k|k-1} + K_k z_k \\)
+                    </p>
+                    <p style="text-align: left; margin: 10px 0;">
+                        This is <strong>exponential smoothing</strong> with \\( \\alpha = K_k = ${alpha.toFixed(3)} \\):<br>
+                        \\( \\hat{x}_k = ${(1 - alpha).toFixed(3)} \\times ${state.x_pred.toFixed(3)} + ${alpha.toFixed(3)} \\times ${state.z.toFixed(3)} = ${state.x.toFixed(3)} \\)
+                    </p>
+                    <p style="text-align: left; margin: 10px 0; color: #e65100;">
+                        <strong>Key insight:</strong> Kalman Gain K acts like the smoothing factor α, automatically
+                        weighting prediction vs measurement based on their relative uncertainties!<br>
+                        • K ≈ 1: Trust measurement more (high R relative to P)<br>
+                        • K ≈ 0: Trust prediction more (high P relative to R)
+                    </p>
+                `;
+
+                // Trigger MathJax to render equations
+                if (window.MathJax) {
+                    MathJax.typesetPromise();
+                }
+
+                explanation.innerHTML = `
+                    <p><strong>Step ${currentStep} Summary:</strong></p>
+                    <p><strong>Kalman Gain K = ${state.K.toFixed(3)}</strong> means we're giving ${(state.K * 100).toFixed(1)}% weight to the measurement and ${((1 - state.K) * 100).toFixed(1)}% to the prediction.</p>
+                    <p style="margin-top:10px;">
+                    ${state.K > 0.5
+                        ? "High K → We trust the measurement more because prediction uncertainty is high relative to measurement noise."
+                        : "Low K → We trust the prediction more because measurement noise is high relative to prediction uncertainty."}
+                    </p>
+                `;
+            }
+        }
+
+        // Control updates
+        function updateMeasurementValue(value) {
+            currentZ = parseFloat(value);
+            document.getElementById('measurement-value-display').textContent = parseFloat(value).toFixed(1);
+        }
+
+        function updateMeasurementNoise(value) {
+            currentR = parseFloat(value);
+            document.getElementById('measurement-noise-display').textContent = parseFloat(value).toFixed(1);
+        }
+
+        function updateProcessNoise(value) {
+            Q = parseFloat(value);
+            document.getElementById('process-noise-display').textContent = parseFloat(value).toFixed(2);
+            updateMatrixDisplay();
+        }
+
+        function updateInitialEstimate(value) {
+            x0 = parseFloat(value);
+            document.getElementById('initial-estimate-display').textContent = parseFloat(value).toFixed(1);
+            if (filterHistory.length === 1) {
+                filterHistory[0].x = x0;
+                filterHistory[0].x_pred = x0;
+                updatePlot();
+                updateDisplay();
+                updateMatrixDisplay();
+            }
+        }
+
+        function updateInitialUncertainty(value) {
+            P0 = parseFloat(value);
+            document.getElementById('initial-uncertainty-display').textContent = parseFloat(value).toFixed(1);
+            if (filterHistory.length === 1) {
+                filterHistory[0].P = P0;
+                filterHistory[0].P_pred = P0;
+                updatePlot();
+                updateDisplay();
+                updateMatrixDisplay();
+            }
+        }
+    </script>
+</body>
+
+</html>
